@@ -30,9 +30,10 @@
    - **Personal Access Token (`bearer`):** Fallback for `homes` or static-token servers, AES-256-GCM encrypted per-user (with optional admin-shared fallback).
 
 ## 4. Google Cloud OAuth Setup
-- Create a dedicated OAuth 2.0 Web Client in the Homelab Google Cloud Project (`MCP_GOOGLE_CLIENT_ID` / `MCP_GOOGLE_CLIENT_SECRET`).
-- Authorized Redirect URI (Prod): `https://mcp.<domain>/auth/google/callback`
-- Authorized Redirect URI (Preview): `https://mcp-preview.<domain>/auth/google/callback`
+- Uses the **single shared Homelab Google OAuth 2.0 Web Client** (`HOMELAB_GOOGLE_CLIENT_ID` / `HOMELAB_GOOGLE_CLIENT_SECRET`).
+- Add these Authorized Redirect URIs to the shared client:
+  - Prod: `https://mcp.<domain>/auth/google/callback`
+  - Preview: `https://mcp-preview.<domain>/auth/google/callback`
 
 ## 5. Cloudflare Tunnel & Edge Checklist
 - Dedicated `cloudflared` sidecar (`MCP_CLOUDFLARE_TUNNEL_TOKEN`) routing `mcp.<domain>` → `http://app:8080` (zero published host ports).
@@ -43,8 +44,8 @@
 Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `/path/to/shared-allowlist.env`):
 - `MCP_APP_URL` → `APP_PUBLIC_ORIGIN`
 - `MCP_SESSION_SECRET` → `APP_SESSION_KEY` (≥ 32 random bytes; also derives the Ed25519 JWKS keypair & AES-256-GCM credential key)
-- `MCP_GOOGLE_CLIENT_ID` → `GOOGLE_CLIENT_ID`
-- `MCP_GOOGLE_CLIENT_SECRET` → `GOOGLE_CLIENT_SECRET`
+- `HOMELAB_GOOGLE_CLIENT_ID` → `GOOGLE_CLIENT_ID` *(shared Homelab Google OIDC client)*
+- `HOMELAB_GOOGLE_CLIENT_SECRET` → `GOOGLE_CLIENT_SECRET` *(shared Homelab Google OIDC client)*
 - `MCP_AUTH_ALLOWED_EMAILS` → `AUTH_ALLOWED_EMAILS`
 - `MCP_AUTH_ADMIN_EMAILS` → `AUTH_ADMIN_EMAILS`
 - `MCP_AUTH_SESSION_DAYS` → `AUTH_SESSION_DAYS` (default `60`)
