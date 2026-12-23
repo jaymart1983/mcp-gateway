@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Empty JOB_CRON_SECRET= placeholder followed by JOBS_DISABLE_INTERNAL_SCHEDULER in env template."
+paths = ['''^ops/env/app\.env\.example$''']
+regexes = ['''JOB_CRON_SECRET=\r?\nJOBS_DISABLE_INTERNAL_SCHEDULER''']
