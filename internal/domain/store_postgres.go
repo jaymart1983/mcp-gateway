@@ -412,12 +412,24 @@ func (p *PostgresStore) ListProxyCalls(ctx context.Context, userID string, limit
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := p.pool.Query(ctx, `
-		SELECT id, COALESCE(user_id::text, ''), server_slug, tool_name, auth_mode, status, latency_ms, error_summary, created_at
-		FROM core.proxy_call_logs
-		WHERE user_id = $1::uuid
-		ORDER BY created_at DESC
-		LIMIT $2`, userID, limit)
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if strings.TrimSpace(userID) == "" {
+		rows, err = p.pool.Query(ctx, `
+			SELECT id, COALESCE(user_id::text, ''), server_slug, tool_name, auth_mode, status, latency_ms, error_summary, created_at
+			FROM core.proxy_call_logs
+			ORDER BY created_at DESC
+			LIMIT $1`, limit)
+	} else {
+		rows, err = p.pool.Query(ctx, `
+			SELECT id, COALESCE(user_id::text, ''), server_slug, tool_name, auth_mode, status, latency_ms, error_summary, created_at
+			FROM core.proxy_call_logs
+			WHERE user_id = $1::uuid
+			ORDER BY created_at DESC
+			LIMIT $2`, userID, limit)
+	}
 	if err != nil {
 		return nil, err
 	}

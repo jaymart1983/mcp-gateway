@@ -72,6 +72,7 @@ func main() {
 		logger.Error("failed to initialize MCP gateway service", "err", err)
 		os.Exit(1)
 	}
+	gwSvc.SetMCPStore(mcpStore)
 	gwSvc.RegisterRoutes(mux)
 
 	sched := jobs.NewScheduler(logger)

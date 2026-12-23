@@ -39,6 +39,7 @@ type Service struct {
 	authStore    auth.Store
 	authSvc      *auth.Service
 	mcpSrv       *mcp.Server
+	mcpStore     mcp.Store
 	signer       *mcp.GatewaySigner
 	upstream     *UpstreamClient
 	httpClient   *http.Client
@@ -100,6 +101,12 @@ func (s *Service) SetHTTPClient(c *http.Client) {
 	}
 	s.httpClient = c
 	s.upstream = NewUpstreamClient(c)
+}
+
+// SetMCPStore attaches the platform MCP store so Hub monitoring & management endpoints
+// can authenticate Bearer PATs and summarize/revoke connected AI OAuth clients.
+func (s *Service) SetMCPStore(store mcp.Store) {
+	s.mcpStore = store
 }
 
 // Signer returns the gateway's Ed25519 JWKS signer.
@@ -910,6 +917,7 @@ func (s *Service) presetApps() []PresetApp {
 		{Slug: "email", Name: "Email", Description: "Personal domain mailboxes, threads, search, drafts, and sending", MCPURL: "https://email." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "fitness", Name: "Fitness", Description: "Workouts, nutrition, sleep, and coaching metrics", MCPURL: "https://fitness." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "homes", Name: "Homes", Description: "Real estate search, areas, saved listings, and market research", MCPURL: "https://homes." + base + "/mcp", AuthMode: AuthModeBearer},
+		{Slug: "hub", Name: "Homelab Hub", Description: "Control plane, homelab bus status, and federated app launcher", MCPURL: "https://hub." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "www", Name: "Website", Description: "Household front door & showcase portal", MCPURL: "https://www." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 	}
 	sort.Slice(presets, func(i, j int) bool { return presets[i].Slug < presets[j].Slug })

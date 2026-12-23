@@ -2,6 +2,8 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    networks:
+      - mcp_data
     environment:
       POSTGRES_DB: mcp
       POSTGRES_USER: mcp_owner
@@ -15,11 +17,17 @@ services:
       retries: 5
 
   app:
-    image: ghcr.io/jaymart1983/mcp-gateway:main
+    image: mcp-app:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - mcp_data
+      - mcp_edge
     read_only: true
     tmpfs:
       - /tmp
@@ -40,6 +48,14 @@ services:
     restart: unless-stopped
     depends_on:
       - app
+    networks:
+      - mcp_edge
+    read_only: true
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${MCP_CLOUDFLARE_TUNNEL_TOKEN:?}
+
+networks:
+  mcp_data:
+    internal: true
+  mcp_edge:
