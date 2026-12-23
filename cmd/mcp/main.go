@@ -11,13 +11,13 @@ import (
 
 	"github.com/jaymart1983/mcp-gateway/internal/domain"
 	"github.com/jaymart1983/mcp-gateway/web"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/auth"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/config"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/db"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/jobs"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/mcp"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/server"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/sse"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/auth"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/config"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/db"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/jobs"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/mcp"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/server"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/sse"
 )
 
 func main() {
@@ -58,6 +58,8 @@ func main() {
 	}
 
 	authSvc := auth.NewService(cfg, authStore, nil)
+	// MCP Gateway serves a combined /.well-known/jwks.json (MCP Gateway + optional SSO Handoff keys).
+	authSvc.SetDisableJWKSRoute(true)
 	mcpSrv := mcp.NewServer(cfg, mcpStore, authSvc, authStore)
 
 	mux := http.NewServeMux()

@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jaymart1983/modular-web-app-platform/pkg/mcp"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/mcp"
 )
 
 const (

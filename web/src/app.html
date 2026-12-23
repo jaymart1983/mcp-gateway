@@ -12,9 +12,14 @@
           if (m) m.content = s === 'light' || s === 'dark' ? s : 'light dark';
           var a = localStorage.getItem('mwap-accent');
           if (a && /^(teal|blue|violet|emerald|amber|rose)$/.test(a)) document.documentElement.dataset.accent = a;
+          var mix = Number(localStorage.getItem('mwap-canvas-mix') || '0');
+          if (isFinite(mix) && mix >= 0 && mix <= 18) document.documentElement.style.setProperty('--canvas-mix', Math.round(mix) + '%');
         } catch (_) {}
       })();
     </script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>MCP Gateway</title>
     %sveltekit.head%

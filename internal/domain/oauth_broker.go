@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jaymart1983/modular-web-app-platform/pkg/auth"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/security"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/auth"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/security"
 )
 
 const (

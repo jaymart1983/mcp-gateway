@@ -14,11 +14,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jaymart1983/modular-web-app-platform/pkg/auth"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/config"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/mcp"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/security"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/sse"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/auth"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/config"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/mcp"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/security"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/sse"
 )
 
 const (
@@ -85,6 +85,10 @@ func NewService(
 		Version:     "1.0.0",
 		Description: "Unified MCP Gateway aggregating household apps with per-user Google-backed SSO and ui:// MCP App passthrough.",
 		WebsiteURL:  cfg.PublicOrigin,
+		Icons: []mcp.Icon{
+			{Src: cfg.PublicOrigin + "/mcp-icon.png", MIMEType: "image/png", Sizes: []string{"512x512"}},
+			{Src: cfg.PublicOrigin + "/logo.svg", MIMEType: "image/svg+xml"},
+		},
 		Instructions: "You are connected to the unified MCP Gateway. Tools from each connected app are namespaced as <app>__<tool> " +
 			"(for example boxes__search_inventory, budget__get_financial_overview, email__list_threads, homes__search_listings). " +
 			"Call gateway__list_servers to check connected apps or gateway__refresh_catalog if a newly added tool does not appear yet.",

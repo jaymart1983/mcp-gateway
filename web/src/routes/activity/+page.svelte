@@ -52,7 +52,7 @@
     <section class="card" style="margin-bottom:20px;">
       <h2 style="margin:0 0 8px;font-size:17px;">Enable Zero-Click SSO on Any Downstream App</h2>
       <p class="help" style="margin:0 0 12px;font-size:13px;">
-        Add this single environment variable to any <code>modular-web-app-platform v0.5.0+</code> app
+        Add this single environment variable to any <code>homelab-ops/platform v0.5.0+</code> app
         (or <code>&lt;APP&gt;_MCP_GATEWAY_ISSUER</code> in its host <code>.env</code>). The app will verify
         60-second Ed25519 JWT assertions against this gateway's public JWKS and map callers to their
         immutable Google <code>sub</code> while enforcing its own email allowlist.

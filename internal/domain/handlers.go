@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jaymart1983/modular-web-app-platform/pkg/auth"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/mcp"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/security"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/auth"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/mcp"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/security"
 )
 
-// RegisterRoutes mounts the JWKS endpoint and all /api/gateway/* routes onto mux.
+// RegisterRoutes mounts the combined JWKS endpoint and all /api/gateway/* and /api/hub/* routes onto mux.
 func (s *Service) RegisterRoutes(mux *http.ServeMux) {
-	// Public Ed25519 JWKS for downstream apps configured with MCP_GATEWAY_ISSUER.
-	mux.HandleFunc("GET /.well-known/jwks.json", s.signer.HandleJWKS)
+	// Public Ed25519 JWKS combining MCP Gateway key (for MCP_GATEWAY_ISSUER) and optional SSO Handoff key.
+	mux.HandleFunc("GET /.well-known/jwks.json", s.handleCombinedJWKS)
 
 	// Authenticated Gateway management APIs.
 	mux.Handle("GET /api/gateway/overview", s.authSvc.RequireAuth(http.HandlerFunc(s.handleOverview)))
@@ -616,10 +616,32 @@ func (s *Service) handleActivity(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"logs":             logs,
-		"jwks":             s.signer.JWKS(),
+		"jwks":             s.CombinedJWKS(),
 		"gateway_issuer":   s.cfg.PublicOrigin,
 		"gateway_jwks_url": s.cfg.PublicOrigin + "/.well-known/jwks.json",
 	})
+}
+
+// CombinedJWKS returns the RFC 7517 JWKS containing the MCP Gateway's Ed25519 key
+// plus (when outbound web SSO is enabled) the platform SSO handoff Ed25519 key.
+func (s *Service) CombinedJWKS() map[string]any {
+	keys := make([]map[string]any, 0, 2)
+	if gwDoc := s.signer.JWKS(); gwDoc != nil {
+		if gwKeys, ok := gwDoc["keys"].([]map[string]any); ok {
+			keys = append(keys, gwKeys...)
+		}
+	}
+	if s.authSvc != nil {
+		if ssoSigner := s.authSvc.SSOSigner(); ssoSigner != nil {
+			keys = append(keys, ssoSigner.JWK())
+		}
+	}
+	return auth.CombineJWKS(keys...)
+}
+
+func (s *Service) handleCombinedJWKS(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	writeJSON(w, http.StatusOK, s.CombinedJWKS())
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
