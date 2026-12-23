@@ -56,6 +56,7 @@ func newGatewayHarness(t *testing.T) *gatewayHarness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	svc.SetMCPStore(mcpStore)
 
 	authSvc.RegisterRoutes(mux)
 	mcpSrv.RegisterRoutes(mux)
@@ -424,5 +425,224 @@ func TestExposeHelpers(t *testing.T) {
 	}
 	if got := deriveBaseDomain("https://mcp.example.org"); got != "example.org" {
 		t.Fatalf("unexpected base domain: %q", got)
+	}
+}
+
+func TestHubMonitoringAndManagementAPI(t *testing.T) {
+	gw := newGatewayHarness(t)
+
+	// Seed admin (read+write PAT), read-only admin PAT, and non-admin member (read+write PAT).
+	adminUser, adminWritePAT := gw.seedUserAndPAT(t, "sub-admin", "admin@example.com", "admin")
+	memberUser, memberPAT := gw.seedUserAndPAT(t, "sub-member", "member@example.com", "member")
+
+	rawReadPAT, err := security.RandomToken(gw.cfg.TokenPrefix("pat"), 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.mcpStore.CreatePAT(context.Background(), &mcp.PersonalAccessToken{
+		UserID:        adminUser.ID,
+		Name:          "hub-readonly",
+		TokenHash:     security.HashToken(gw.cfg.SessionKey, rawReadPAT),
+		DisplayPrefix: security.DisplayPrefix(rawReadPAT),
+		Scopes:        []string{mcp.ScopeRead},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Seed an active OAuth AI client (Gemini) and an upstream server with encrypted connection + proxy logs.
+	now := time.Now().UTC()
+	if err := gw.mcpStore.CreateClient(context.Background(), &mcp.OAuthClient{
+		ClientID:         "dcr_gemini_1",
+		ClientName:       "Gemini",
+		ClientSecretHash: "super-secret-hash-must-not-leak",
+		RegistrationMode: "dcr",
+		Status:           "active",
+		ApprovedByUserID: adminUser.ID,
+		ApprovedAt:       &now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gw.mcpStore.ActivateClient(context.Background(), "dcr_gemini_1", adminUser.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	srv, err := gw.gwStore.CreateServer(context.Background(), &UpstreamServer{
+		Slug:        "budget",
+		Name:        "Budget",
+		Description: "Household finances",
+		MCPURL:      "https://budget.example.com/mcp",
+		AuthMode:    AuthModeGatewayJWT,
+		Enabled:     true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gw.gwStore.UpsertConnection(context.Background(), &UpstreamConnection{
+		UserID:         adminUser.ID,
+		ServerID:       srv.ID,
+		Status:         ConnStatusConnected,
+		AccessTokenEnc: "v1:encrypted-secret-must-not-leak",
+		LastSyncAt:     &now,
+		CachedServerInfo: CachedServerInfo{
+			Name:      "budget",
+			Version:   "1.2.0",
+			HasUIApps: true,
+		},
+		CachedTools: []CachedTool{
+			{Name: "get_overview", Description: "Overview"},
+			{Name: "list_bills", Description: "Bills"},
+		},
+		CachedResources: []CachedResource{
+			{URI: "ui://budget/dashboard", Name: "dashboard"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_ = gw.gwStore.RecordProxyCall(context.Background(), &ProxyCallLog{
+		UserID:     memberUser.ID,
+		ServerSlug: "budget",
+		ToolName:   "get_overview",
+		AuthMode:   AuthModeGatewayJWT,
+		Status:     "ok",
+		LatencyMS:  120,
+	})
+	_ = gw.gwStore.RecordProxyCall(context.Background(), &ProxyCallLog{
+		UserID:       adminUser.ID,
+		ServerSlug:   "budget",
+		ToolName:     "list_bills",
+		AuthMode:     AuthModeGatewayJWT,
+		Status:       "error",
+		LatencyMS:    80,
+		ErrorSummary: "timeout",
+	})
+
+	doReq := func(method, path, token, body string) *http.Response {
+		t.Helper()
+		var bodyReader *strings.Reader
+		if body != "" {
+			bodyReader = strings.NewReader(body)
+		} else {
+			bodyReader = strings.NewReader("")
+		}
+		req, err := http.NewRequest(method, gw.httpSrv.URL+path, bodyReader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, err := gw.httpSrv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+
+	// 1. Unauthenticated requests are rejected with 401.
+	resp := doReq(http.MethodGet, "/api/hub/status", "", "")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 unauthenticated, got %d", resp.StatusCode)
+	}
+
+	// 2. GET /api/hub/status works with read-only PAT and returns clean metadata + WAF exempt paths.
+	resp = doReq(http.MethodGet, "/api/hub/status", rawReadPAT, "")
+	var statusBody map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&statusBody); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 status, got %d", resp.StatusCode)
+	}
+	rawStatus, _ := json.Marshal(statusBody)
+	if strings.Contains(string(rawStatus), "encrypted-secret") || strings.Contains(string(rawStatus), "super-secret-hash") {
+		t.Fatalf("status leaked secrets: %s", string(rawStatus))
+	}
+	summary := statusBody["summary"].(map[string]any)
+	if int(summary["connectors_total"].(float64)) != 1 || int(summary["tools_total"].(float64)) != 2 || int(summary["ai_clients_active"].(float64)) != 1 {
+		t.Fatalf("unexpected status summary: %v", summary)
+	}
+	recentCalls := summary["recent_calls"].(map[string]any)
+	if int(recentCalls["total"].(float64)) != 2 || int(recentCalls["avg_latency_ms"].(float64)) != 100 {
+		t.Fatalf("unexpected recent_calls: %v", recentCalls)
+	}
+
+	// 3. GET /api/hub/connectors returns aggregated catalog + presets without secrets.
+	resp = doReq(http.MethodGet, "/api/hub/connectors", rawReadPAT, "")
+	var connBody map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&connBody); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 connectors, got %d", resp.StatusCode)
+	}
+	rawConns, _ := json.Marshal(connBody)
+	if strings.Contains(string(rawConns), "encrypted-secret") {
+		t.Fatalf("connectors leaked ciphertext: %s", string(rawConns))
+	}
+	connsList := connBody["connectors"].([]any)
+	if len(connsList) != 1 {
+		t.Fatalf("expected 1 connector, got %d", len(connsList))
+	}
+	firstConn := connsList[0].(map[string]any)
+	if firstConn["slug"] != "budget" || firstConn["status"] != ConnStatusConnected || int(firstConn["tool_count"].(float64)) != 2 || firstConn["has_ui_apps"] != true {
+		t.Fatalf("unexpected connector summary: %v", firstConn)
+	}
+
+	// 4. GET /api/hub/clients lists active OAuth clients + caller PATs without hashes.
+	resp = doReq(http.MethodGet, "/api/hub/clients", rawReadPAT, "")
+	var clientBody map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&clientBody); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 clients, got %d", resp.StatusCode)
+	}
+	rawClients, _ := json.Marshal(clientBody)
+	if strings.Contains(string(rawClients), "super-secret-hash") {
+		t.Fatalf("clients leaked secret hash: %s", string(rawClients))
+	}
+	oauthClients := clientBody["oauth_clients"].([]any)
+	if len(oauthClients) != 1 {
+		t.Fatalf("expected 1 active oauth client, got %d", len(oauthClients))
+	}
+
+	// 5. Mutating Hub actions reject read-only PAT and non-admin member PAT with 403.
+	resp = doReq(http.MethodPatch, "/api/hub/connectors/"+srv.ID, rawReadPAT, `{"enabled":false}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for read-only PAT on PATCH, got %d", resp.StatusCode)
+	}
+	resp = doReq(http.MethodPatch, "/api/hub/connectors/"+srv.ID, memberPAT, `{"enabled":false}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for member PAT on PATCH, got %d", resp.StatusCode)
+	}
+
+	// 6. Admin read+write PAT can toggle connector and revoke OAuth AI client.
+	resp = doReq(http.MethodPatch, "/api/hub/connectors/"+srv.ID, adminWritePAT, `{"enabled":false}`)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for admin PATCH, got %d", resp.StatusCode)
+	}
+	updatedSrv, err := gw.gwStore.GetServerByID(context.Background(), srv.ID)
+	if err != nil || updatedSrv.Enabled {
+		t.Fatalf("expected connector to be disabled, got %+v err=%v", updatedSrv, err)
+	}
+
+	resp = doReq(http.MethodDelete, "/api/hub/clients/dcr_gemini_1", adminWritePAT, "")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for admin DELETE client, got %d", resp.StatusCode)
+	}
+	activeAfter, _ := gw.mcpStore.ListActiveClients(context.Background())
+	if len(activeAfter) != 0 {
+		t.Fatalf("expected 0 active clients after revoke, got %d", len(activeAfter))
 	}
 }

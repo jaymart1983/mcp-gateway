@@ -36,11 +36,20 @@
   - Preview: `https://mcp-preview.<domain>/auth/google/callback`
 
 ## 5. Cloudflare Tunnel & Edge Checklist
-- Dedicated `cloudflared` sidecar (`MCP_CLOUDFLARE_TUNNEL_TOKEN`) routing `mcp.<domain>` → `http://app:8080` (zero published host ports).
+- Dedicated `cloudflared` sidecar (`MCP_CLOUDFLARE_TUNNEL_TOKEN`) routing `mcp.<domain>` → `http://app:8080` (zero published host ports; isolated `mcp_data` + `mcp_edge` Docker networks).
 - Bypass cache for: `/mcp`, `/auth/*`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known/*`, `/api/*`, `/api/events/stream`.
-- Cloudflare Access **OFF** on `/mcp` and `/.well-known/*`.
+- Cloudflare Access, WAF challenges, and Turnstile **OFF** on `/mcp`, `/.well-known/*`, `/register`, `/token`, `/revoke`, `/healthz` (human Turnstile applies only to `/auth/google/start` & web sign-in).
 
-## 6. Required Host Environment Variables (Names Only — Never Paste Values)
+## 6. Hub Monitoring & Management API (`hub.<domain>`)
+Authenticated via browser session cookie OR server-side Bearer PAT (`Authorization: Bearer mcp_pat_*`, never exposed to browsers):
+- `GET /api/hub/status` (`read` scope) — Gateway health, endpoint map + `waf_turnstile_exempt_paths`, Ed25519 JWKS kid, aggregate connector/tool/AI client counts, and recent proxy call metrics.
+- `GET /api/hub/connectors` (`read` scope) — Full upstream connector catalog (status, connected user count, tool/resource counts, `ui://` flag, last sync/error) + available household presets.
+- `GET /api/hub/clients` (`read` scope) — Active connected AI OAuth 2.1 clients and caller's active PAT summaries (zero secret hashes).
+- `POST /api/hub/connectors/{id}/sync` & `POST /api/hub/sync-all` (`admin` + `write` scope) — Trigger live upstream catalog discovery.
+- `PATCH /api/hub/connectors/{id}` (`admin` + `write` scope) — Enable/disable or edit an upstream connector.
+- `DELETE /api/hub/clients/{id}` (`admin` + `write` scope) — Revoke a connected AI OAuth client and its tokens.
+
+## 7. Required Host Environment Variables (Names Only — Never Paste Values)
 Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `/path/to/shared-allowlist.env`):
 - `MCP_APP_URL` → `APP_PUBLIC_ORIGIN`
 - `MCP_SESSION_SECRET` → `APP_SESSION_KEY` (≥ 32 random bytes; also derives the Ed25519 JWKS keypair & AES-256-GCM credential key)
@@ -53,8 +62,9 @@ Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `
 - `MCP_DB_APP_PASSWORD` → Postgres `mcp_app` runtime password
 - `MCP_CLOUDFLARE_TUNNEL_TOKEN` → `TUNNEL_TOKEN` (Unraid `cloudflared` sidecar)
 
-## 7. Unraid Paths & Smoke Tests
-- Compose & env: `/mnt/user/appdata/mcp/ops/compose.yml`, `/mnt/user/appdata/mcp/env/mcp.env`
+## 8. Unraid Paths & Smoke Tests
+- Compose & env: `/mnt/user/appdata/mcp/src/ops/compose.yml`, `/mnt/user/appdata/mcp/env/mcp.env`
+- Deploy command: `docker compose -p mcp -f /mnt/user/appdata/mcp/src/ops/compose.yml --env-file /mnt/user/appdata/mcp/env/mcp.env up -d --build`
 - Postgres NVMe data: `/mnt/cache/appdata/mcp/pgdata`
 - Backups: `/mnt/main/backups/mcp/` (30-day rolling `pg_dump`)
 - Smoke tests:

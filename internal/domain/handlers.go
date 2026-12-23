@@ -38,6 +38,9 @@ func (s *Service) RegisterRoutes(mux *http.ServeMux) {
 	mux.Handle("GET /api/gateway/tools", s.authSvc.RequireAuth(http.HandlerFunc(s.handleListTools)))
 	mux.Handle("POST /api/gateway/tools/test", s.authSvc.RequireAuth(http.HandlerFunc(s.handleTestTool)))
 	mux.Handle("GET /api/gateway/activity", s.authSvc.RequireAuth(http.HandlerFunc(s.handleActivity)))
+
+	// Hub monitoring & management metadata APIs (session cookie or Bearer PAT).
+	s.registerHubRoutes(mux)
 }
 
 type serverView struct {
