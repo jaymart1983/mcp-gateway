@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mcp
+      POSTGRES_USER: mcp_owner
+      POSTGRES_PASSWORD: ${MCP_DB_PASSWORD:?}
+    volumes:
+      - /mnt/cache/appdata/mcp/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcp_owner -d mcp"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    image: ghcr.io/jaymart1983/mcp-gateway:main
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      APP_SLUG: mcp
+      APP_NAME: "MCP Gateway"
+      APP_PUBLIC_ORIGIN: ${MCP_APP_URL:?}
+      APP_SESSION_KEY: ${MCP_SESSION_SECRET:?}
+      GOOGLE_CLIENT_ID: ${MCP_GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${MCP_GOOGLE_CLIENT_SECRET:?}
+      AUTH_ALLOWED_EMAILS: ${MCP_AUTH_ALLOWED_EMAILS:?}
+      AUTH_ADMIN_EMAILS: ${MCP_AUTH_ADMIN_EMAILS:?}
+      AUTH_SESSION_DAYS: ${MCP_AUTH_SESSION_DAYS:-60}
+      DATABASE_URL: postgres://mcp_app:${MCP_DB_APP_PASSWORD:?}@db:5432/mcp?sslmode=disable
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    depends_on:
+      - app
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${MCP_CLOUDFLARE_TUNNEL_TOKEN:?}

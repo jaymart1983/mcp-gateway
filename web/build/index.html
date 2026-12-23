@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var s = localStorage.getItem('color-scheme');
+          var m = document.querySelector('meta[name="color-scheme"]');
+          if (m) m.content = s === 'light' || s === 'dark' ? s : 'light dark';
+          var a = localStorage.getItem('mwap-accent');
+          if (a && /^(teal|blue|violet|emerald|amber|rose)$/.test(a)) document.documentElement.dataset.accent = a;
+        } catch (_) {}
+      })();
+    </script>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>MCP Gateway</title>
+    
+		<link rel="modulepreload" href="/_app/immutable/entry/start.nbj5q59R.js">
+		<link rel="modulepreload" href="/_app/immutable/chunks/CSsDKTQi.js">
+		<link rel="modulepreload" href="/_app/immutable/chunks/Ber_nARi.js">
+		<link rel="modulepreload" href="/_app/immutable/chunks/MpIXwFiJ.js">
+		<link rel="modulepreload" href="/_app/immutable/entry/app.DHrHUEE6.js">
+		<link rel="modulepreload" href="/_app/immutable/chunks/ClVpi2B9.js">
+		<link rel="modulepreload" href="/_app/immutable/chunks/Cse8bimR.js">
+		<link rel="modulepreload" href="/_app/immutable/chunks/C1ZRgthW.js">
+  </head>
+  <body>
+    <div style="display: contents">
+			<script>
+				{
+					__sveltekit_molrvc = {
+						base: ""
+					};
+
+					const element = document.currentScript.parentElement;
+
+					Promise.all([
+						import("/_app/immutable/entry/start.nbj5q59R.js"),
+						import("/_app/immutable/entry/app.DHrHUEE6.js")
+					]).then(([kit, app]) => {
+						kit.start(app, element);
+					});
+				}
+			</script>
+		</div>
+  </body>
+</html>

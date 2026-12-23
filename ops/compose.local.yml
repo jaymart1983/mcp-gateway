@@ -1,0 +1,39 @@
+# Cross-platform local Docker & Podman Compose (Windows, macOS, Linux).
+# Uses named volumes (no host /mnt paths) and binds strictly to 127.0.0.1:8080 with AUTH_DEV_LOGIN=1.
+services:
+  db:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_DB: mcp
+      POSTGRES_USER: mcp_owner
+      POSTGRES_PASSWORD: localdevpassword
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcp_owner -d mcp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      APP_SLUG: mcp
+      APP_NAME: "MCP Gateway"
+      APP_PUBLIC_ORIGIN: http://127.0.0.1:8080
+      APP_SESSION_KEY: local-dev-only-session-key-at-least-32-bytes
+      AUTH_DEV_LOGIN: "1"
+      DATABASE_URL: ""
+
+volumes:
+  pgdata:
+  media:

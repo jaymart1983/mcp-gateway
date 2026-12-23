@@ -1,0 +1,62 @@
+# MCP Gateway — Access & Operations Guide
+
+*(Human-readable operations guide synced to the app's Google Drive folder — NEVER paste actual secret values here.)*
+
+## 1. Live URLs & Deployment Targets
+- **Canonical Slug:** `mcp`
+- **Production UI:** `https://mcp.<domain>`
+- **Preview UI:** `https://mcp-preview.<domain>`
+- **Unified MCP Endpoint (Connect Gemini Once):** `https://mcp.<domain>/mcp`
+- **Public Ed25519 JWKS (for Downstream Trusted SSO):** `https://mcp.<domain>/.well-known/jwks.json`
+- **OAuth Callback (for Upstream OAuth 2.1 Broker):** `https://mcp.<domain>/api/gateway/oauth/callback`
+- **Health Check:** `https://mcp.<domain>/healthz`
+- **Local Dev (Docker/Podman):** `http://127.0.0.1:8080` (`./ops/local-up.sh` or `./ops/local-up.ps1`)
+
+## 2. UI Routes & Capabilities
+| Route | Purpose |
+|---|---|
+| `/` | Upstream Apps dashboard — copy single Gemini MCP URL, quick-add household apps or custom MCP servers, 1-click OAuth connect / PAT token / Google SSO status, per-user enable/pause, and Sync |
+| `/tools` | Searchable catalog of all aggregated tools & `ui://` MCP Apps, per-tool enable/disable switches, and interactive live tool tester |
+| `/activity` | Proxied tool call latency/status log + live Ed25519 JWKS public key & copyable `MCP_GATEWAY_ISSUER` snippet for downstream apps |
+| `/settings` | Connected AI Clients (OAuth 2.1 revocation), Personal Access Tokens (`mcp_pat_*`), Light/Dark/Accent theme controls, and Sign Out |
+
+## 3. Two-Hop Per-User Authentication (Google as Central Authority)
+1. **Gemini / Claude / Antigravity → MCP Gateway:**
+   - Connect **once** to `https://mcp.<domain>/mcp`.
+   - Authenticate via **Sign in with Google (OIDC)** and click **Approve & Connect** (OAuth 2.1 + PKCE `S256` + pending-until-approved DCR).
+2. **MCP Gateway → Downstream Apps (3 Per-User Modes):**
+   - **Google SSO (`gateway_jwt` — Recommended for `mwap v0.5.0+` apps):** Set `<APP>_MCP_GATEWAY_ISSUER=https://mcp.<domain>` on any downstream app. The Gateway mints 60-second Ed25519 JWTs carrying the user's verified immutable Google `sub` and email; the downstream app verifies the signature via `/.well-known/jwks.json` and enforces its own allowlist. Zero per-app linking!
+   - **Per-User OAuth 2.1 Broker (`oauth2`):** Works immediately with any existing app before redeploying AND with external OAuth 2.1 MCP servers. Users click **Connect (1-Click)** once inside the Gateway UI; tokens are AES-256-GCM encrypted at rest in schema `auth` and auto-refreshed silently.
+   - **Personal Access Token (`bearer`):** Fallback for `homes` or static-token servers, AES-256-GCM encrypted per-user (with optional admin-shared fallback).
+
+## 4. Google Cloud OAuth Setup
+- Create a dedicated OAuth 2.0 Web Client in the Homelab Google Cloud Project (`MCP_GOOGLE_CLIENT_ID` / `MCP_GOOGLE_CLIENT_SECRET`).
+- Authorized Redirect URI (Prod): `https://mcp.<domain>/auth/google/callback`
+- Authorized Redirect URI (Preview): `https://mcp-preview.<domain>/auth/google/callback`
+
+## 5. Cloudflare Tunnel & Edge Checklist
+- Dedicated `cloudflared` sidecar (`MCP_CLOUDFLARE_TUNNEL_TOKEN`) routing `mcp.<domain>` → `http://app:8080` (zero published host ports).
+- Bypass cache for: `/mcp`, `/auth/*`, `/authorize`, `/token`, `/register`, `/revoke`, `/.well-known/*`, `/api/*`, `/api/events/stream`.
+- Cloudflare Access **OFF** on `/mcp` and `/.well-known/*`.
+
+## 6. Required Host Environment Variables (Names Only — Never Paste Values)
+Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `/path/to/shared-allowlist.env`):
+- `MCP_APP_URL` → `APP_PUBLIC_ORIGIN`
+- `MCP_SESSION_SECRET` → `APP_SESSION_KEY` (≥ 32 random bytes; also derives the Ed25519 JWKS keypair & AES-256-GCM credential key)
+- `MCP_GOOGLE_CLIENT_ID` → `GOOGLE_CLIENT_ID`
+- `MCP_GOOGLE_CLIENT_SECRET` → `GOOGLE_CLIENT_SECRET`
+- `MCP_AUTH_ALLOWED_EMAILS` → `AUTH_ALLOWED_EMAILS`
+- `MCP_AUTH_ADMIN_EMAILS` → `AUTH_ADMIN_EMAILS`
+- `MCP_AUTH_SESSION_DAYS` → `AUTH_SESSION_DAYS` (default `60`)
+- `MCP_DB_PASSWORD` → Postgres `mcp_owner` password
+- `MCP_DB_APP_PASSWORD` → Postgres `mcp_app` runtime password
+- `MCP_CLOUDFLARE_TUNNEL_TOKEN` → `TUNNEL_TOKEN` (Unraid `cloudflared` sidecar)
+
+## 7. Unraid Paths & Smoke Tests
+- Compose & env: `/mnt/user/appdata/mcp/ops/compose.yml`, `/mnt/user/appdata/mcp/env/mcp.env`
+- Postgres NVMe data: `/mnt/cache/appdata/mcp/pgdata`
+- Backups: `/mnt/main/backups/mcp/` (30-day rolling `pg_dump`)
+- Smoke tests:
+  - `curl -fsS https://mcp.<domain>/healthz`
+  - `curl -fsS https://mcp.<domain>/.well-known/jwks.json | jq .`
+  - `curl -si -X POST https://mcp.<domain>/mcp -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"initialize"}' | grep -iE 'HTTP/|WWW-Authenticate'`
