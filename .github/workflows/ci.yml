@@ -28,9 +28,33 @@ jobs:
       - run: npm --prefix web run check
       - run: npm --prefix web run build
 
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Generic secret scan (gitleaks, redacted)
+        run: |
+          docker run --rm -v "${GITHUB_WORKSPACE}:/repo:ro" -w /repo \
+            zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --no-banner --verbose=false
+      - name: Private blocked-terms privacy scan
+        if: env.HAS_OPS_TOKEN == 'true'
+        env:
+          HAS_OPS_TOKEN: ${{ secrets.HOMELAB_OPS_READ_TOKEN != '' }}
+          HOMELAB_OPS_READ_TOKEN: ${{ secrets.HOMELAB_OPS_READ_TOKEN }}
+        run: |
+          TMP_OPS="$(mktemp -d)"
+          trap 'rm -rf "$TMP_OPS"' EXIT
+          git clone --depth 1 --quiet \
+            "https://x-access-token:${HOMELAB_OPS_READ_TOKEN}@github.com/jaymart1983/homelab-ops.git" \
+            "$TMP_OPS"
+          python3 "$TMP_OPS/bin/privacy-scan" --working-tree .
+
   container:
     runs-on: ubuntu-latest
-    needs: [go, web]
+    needs: [go, web, privacy]
     permissions:
       contents: read
       packages: write
