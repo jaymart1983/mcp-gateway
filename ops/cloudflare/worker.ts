@@ -8,6 +8,12 @@ interface Env {
   GOOGLE_CLIENT_SECRET: string;
   AUTH_ALLOWED_EMAILS: string;
   AUTH_ADMIN_EMAILS?: string;
+  AUTH_SSO_TRUSTED_ISSUERS?: string;
+  AUTH_SSO_ALLOWED_TARGETS?: string;
+  AUTH_SSO_APPS?: string;
+  AUTH_SSO_ISSUER_ENABLED?: string;
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
   DATABASE_URL: string;
   MEDIA_BACKEND?: string;
   S3_ENDPOINT?: string;
@@ -38,6 +44,12 @@ export class AppContainer extends Container<Env> {
       GOOGLE_CLIENT_SECRET: this.env.GOOGLE_CLIENT_SECRET,
       AUTH_ALLOWED_EMAILS: this.env.AUTH_ALLOWED_EMAILS,
       AUTH_ADMIN_EMAILS: this.env.AUTH_ADMIN_EMAILS || '',
+      AUTH_SSO_TRUSTED_ISSUERS: this.env.AUTH_SSO_TRUSTED_ISSUERS || '',
+      AUTH_SSO_ALLOWED_TARGETS: this.env.AUTH_SSO_ALLOWED_TARGETS || '',
+      AUTH_SSO_APPS: this.env.AUTH_SSO_APPS || '',
+      AUTH_SSO_ISSUER_ENABLED: this.env.AUTH_SSO_ISSUER_ENABLED || '',
+      TURNSTILE_SITE_KEY: this.env.TURNSTILE_SITE_KEY || '',
+      TURNSTILE_SECRET_KEY: this.env.TURNSTILE_SECRET_KEY || '',
       DATABASE_URL: this.env.DATABASE_URL,
       MEDIA_BACKEND: this.env.MEDIA_BACKEND || 's3',
       S3_ENDPOINT: this.env.S3_ENDPOINT || '',

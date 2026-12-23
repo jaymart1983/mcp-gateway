@@ -6,14 +6,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/jaymart1983/modular-web-app-platform/pkg/auth"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/config"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/mcp"
-	"github.com/jaymart1983/modular-web-app-platform/pkg/security"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/auth"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/config"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/mcp"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/security"
+	"github.com/jaymart1983/homelab-ops/platform/pkg/server"
 )
 
 type gatewayHarness struct {
@@ -49,6 +51,7 @@ func newGatewayHarness(t *testing.T) *gatewayHarness {
 
 	authStore := auth.NewMemoryStore()
 	authSvc := auth.NewService(cfg, authStore, nil)
+	authSvc.SetDisableJWKSRoute(true)
 	mcpStore := mcp.NewMemoryStore()
 	mcpSrv := mcp.NewServer(cfg, mcpStore, authSvc, authStore)
 	gwStore := NewMemoryStore()
@@ -644,5 +647,264 @@ func TestHubMonitoringAndManagementAPI(t *testing.T) {
 	activeAfter, _ := gw.mcpStore.ListActiveClients(context.Background())
 	if len(activeAfter) != 0 {
 		t.Fatalf("expected 0 active clients after revoke, got %d", len(activeAfter))
+	}
+}
+
+func TestCombinedJWKSAndInboundSSOHandoff(t *testing.T) {
+	// Stand up a mock trusted SSO issuer (e.g. hub.<domain>) serving its /.well-known/jwks.json.
+	var issuerURL string
+	var hubSigner *auth.SSOSigner
+	hubMux := http.NewServeMux()
+	hubMux.HandleFunc("GET /.well-known/jwks.json", func(w http.ResponseWriter, r *http.Request) {
+		hubSigner.HandleJWKS(w, r)
+	})
+	hubSrv := httptest.NewServer(hubMux)
+	t.Cleanup(hubSrv.Close)
+	issuerURL = hubSrv.URL
+	var err error
+	hubSigner, err = auth.NewSSOSigner(issuerURL, []byte(strings.Repeat("h", 32)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Stand up MCP Gateway with BOTH outbound SSO issuer enabled AND inbound trusted issuer configured.
+	mux := http.NewServeMux()
+	httpSrv := httptest.NewServer(mux)
+	t.Cleanup(httpSrv.Close)
+
+	cfg, err := config.Load(func(k string) (string, bool) {
+		m := map[string]string{
+			"APP_SLUG":                 "mcp",
+			"APP_NAME":                 "MCP Gateway",
+			"APP_PUBLIC_ORIGIN":        httpSrv.URL,
+			"APP_SESSION_KEY":          strings.Repeat("m", 32),
+			"GOOGLE_CLIENT_ID":         "gid",
+			"GOOGLE_CLIENT_SECRET":     "gsec",
+			"AUTH_ALLOWED_EMAILS":      "alice@example.com",
+			"AUTH_ADMIN_EMAILS":        "alice@example.com",
+			"AUTH_SSO_ISSUER_ENABLED":  "1",
+			"AUTH_SSO_TRUSTED_ISSUERS": issuerURL,
+		}
+		v, ok := m[k]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	authStore := auth.NewMemoryStore()
+	authSvc := auth.NewService(cfg, authStore, nil)
+	authSvc.SetDisableJWKSRoute(true)
+	authSvc.SSOVerifier().SetHTTPClient(hubSrv.Client())
+	mcpStore := mcp.NewMemoryStore()
+	mcpSrv := mcp.NewServer(cfg, mcpStore, authSvc, authStore)
+	gwStore := NewMemoryStore()
+	svc, err := NewService(cfg, gwStore, authStore, authSvc, mcpSrv, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetMCPStore(mcpStore)
+
+	// Must not panic on duplicate GET /.well-known/jwks.json registration!
+	authSvc.RegisterRoutes(mux)
+	mcpSrv.RegisterRoutes(mux)
+	svc.RegisterRoutes(mux)
+
+	// 1. Verify /.well-known/jwks.json publishes BOTH gw-* (MCP Gateway) and sso-* (Web SSO) keys.
+	resp, err := httpSrv.Client().Get(httpSrv.URL + "/.well-known/jwks.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var jwksDoc struct {
+		Keys []struct {
+			Kid string `json:"kid"`
+			Crv string `json:"crv"`
+		} `json:"keys"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&jwksDoc); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || len(jwksDoc.Keys) != 2 {
+		t.Fatalf("expected 2 combined JWKS keys, got status=%d keys=%+v", resp.StatusCode, jwksDoc.Keys)
+	}
+	var hasGW, hasSSO bool
+	for _, k := range jwksDoc.Keys {
+		if strings.HasPrefix(k.Kid, "gw-") && k.Crv == "Ed25519" {
+			hasGW = true
+		}
+		if strings.HasPrefix(k.Kid, "sso-") && k.Crv == "Ed25519" {
+			hasSSO = true
+		}
+	}
+	if !hasGW || !hasSSO {
+		t.Fatalf("expected both gw-* and sso-* Ed25519 keys, got %+v", jwksDoc.Keys)
+	}
+
+	// 2. Verify inbound SSO handoff mints a valid session cookie and rejects token replay.
+	tok, err := hubSigner.MintHandoffToken(httpSrv.URL, "google-sub-alice", "alice@example.com", "Alice", 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noRedirectClient := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	handoffURL := httpSrv.URL + "/auth/sso/handoff?token=" + url.QueryEscape(tok) + "&next=/tools"
+	resp, err = noRedirectClient.Get(handoffURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/tools" {
+		t.Fatalf("expected 303 -> /tools from SSO handoff, got %d loc=%q", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	if len(resp.Cookies()) == 0 {
+		t.Fatal("expected session cookie to be set by SSO handoff")
+	}
+
+	// Replaying the same single-use JTI must be rejected (401/403).
+	replayResp, err := noRedirectClient.Get(handoffURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayResp.Body.Close()
+	if replayResp.StatusCode == http.StatusFound || replayResp.StatusCode == http.StatusSeeOther || replayResp.StatusCode == http.StatusOK {
+		t.Fatalf("expected replayed SSO token to fail, got %d", replayResp.StatusCode)
+	}
+}
+
+func TestTurnstileOnHumanLoginNeverBlocksMCPOrHubPAT(t *testing.T) {
+	mux := http.NewServeMux()
+	var srvURL string
+	var handler http.Handler
+	httpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(httpSrv.Close)
+	srvURL = httpSrv.URL
+
+	cfg, err := config.Load(func(k string) (string, bool) {
+		m := map[string]string{
+			"APP_SLUG":             "mcp",
+			"APP_NAME":             "MCP Gateway",
+			"APP_PUBLIC_ORIGIN":    srvURL,
+			"APP_SESSION_KEY":      strings.Repeat("t", 32),
+			"GOOGLE_CLIENT_ID":     "gid",
+			"GOOGLE_CLIENT_SECRET": "gsec",
+			"AUTH_ALLOWED_EMAILS":  "admin@example.com",
+			"AUTH_ADMIN_EMAILS":    "admin@example.com",
+			"TURNSTILE_SITE_KEY":   "1x00000000000000000000AA",
+			"TURNSTILE_SECRET_KEY": "1x0000000000000000000000000000000AA",
+		}
+		v, ok := m[k]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	authStore := auth.NewMemoryStore()
+	authSvc := auth.NewService(cfg, authStore, nil)
+	authSvc.SetDisableJWKSRoute(true)
+	mcpStore := mcp.NewMemoryStore()
+	mcpSrv := mcp.NewServer(cfg, mcpStore, authSvc, authStore)
+	gwStore := NewMemoryStore()
+	svc, err := NewService(cfg, gwStore, authStore, authSvc, mcpSrv, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetMCPStore(mcpStore)
+
+	authSvc.RegisterRoutes(mux)
+	mcpSrv.RegisterRoutes(mux)
+	svc.RegisterRoutes(mux)
+	handler = server.NewHandler(server.Options{
+		Config: cfg,
+		Mux:    mux,
+		WebFS:  os.DirFS("../../web/static"),
+	})
+
+	// Seed admin user + PAT for Bearer tests.
+	admin, err := authStore.UpsertUser(context.Background(), &auth.User{
+		GoogleSub: "sub-admin", Email: "admin@example.com", DisplayName: "Admin", Role: "admin", Active: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawPAT, _ := security.RandomToken(cfg.TokenPrefix("pat"), 24)
+	_ = mcpStore.CreatePAT(context.Background(), &mcp.PersonalAccessToken{
+		UserID:        admin.ID,
+		Name:          "hub-pat",
+		TokenHash:     security.HashToken(cfg.SessionKey, rawPAT),
+		DisplayPrefix: security.DisplayPrefix(rawPAT),
+		Scopes:        []string{mcp.ScopeRead, mcp.ScopeWrite},
+	})
+
+	client := httpSrv.Client()
+
+	// 1. Human login /auth/google/start without Turnstile token must fail with 403.
+	resp, err := client.Get(srvURL + "/auth/google/start?next=/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 on /auth/google/start without Turnstile token, got %d", resp.StatusCode)
+	}
+
+	// 2. Public liveness, JWKS, OAuth discovery, DCR /register, /mcp, and Bearer-PAT /api/hub/status MUST remain exempt.
+	for _, p := range []string{"/healthz", "/.well-known/jwks.json", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server"} {
+		r, err := client.Get(srvURL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 on Turnstile-exempt %s, got %d", p, r.StatusCode)
+		}
+	}
+
+	regResp, err := client.Post(srvURL+"/register", "application/json", strings.NewReader(`{"client_name":"TestAI","redirect_uris":["http://127.0.0.1:9999/cb"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	regResp.Body.Close()
+	if regResp.StatusCode != http.StatusCreated {
+		t.Fatalf("expected 201 on /register when Turnstile is enabled, got %d", regResp.StatusCode)
+	}
+
+	mcpReq, _ := http.NewRequest(http.MethodPost, srvURL+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	mcpReq.Header.Set("Content-Type", "application/json")
+	mcpReq.Header.Set("Authorization", "Bearer "+rawPAT)
+	mcpResp, err := client.Do(mcpReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcpResp.Body.Close()
+	if mcpResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on /mcp with Bearer PAT when Turnstile is enabled, got %d", mcpResp.StatusCode)
+	}
+
+	hubReq, _ := http.NewRequest(http.MethodGet, srvURL+"/api/hub/status", nil)
+	hubReq.Header.Set("Authorization", "Bearer "+rawPAT)
+	hubResp, err := client.Do(hubReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hubResp.Body.Close()
+	if hubResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on /api/hub/status with Bearer PAT when Turnstile is enabled, got %d", hubResp.StatusCode)
+	}
+
+	// 3. Unauthenticated root branding assets must return 200 OK.
+	for _, asset := range []string{"/logo.svg", "/favicon.svg", "/favicon.ico", "/favicon-32x32.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/mcp-icon.png", "/manifest.webmanifest"} {
+		r, err := client.Get(srvURL + asset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode != http.StatusOK {
+			t.Fatalf("expected 200 on unauthenticated branding asset %s, got %d", asset, r.StatusCode)
+		}
 	}
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ThemePicker } from '@mwap/ui';
   import { apiJSON, copyText, type McpSettingsOverview } from '$lib/api';
 
   let mcp = $state<McpSettingsOverview | null>(null);
@@ -10,10 +11,6 @@
   let newlyCreatedToken = $state('');
   let copiedToken = $state(false);
   let statusMsg = $state('');
-
-  let scheme = $state<'light dark' | 'light' | 'dark'>('light dark');
-  let accent = $state('teal');
-  const accents = ['teal', 'blue', 'violet', 'emerald', 'amber', 'rose'];
 
   async function loadSettings() {
     loading = true;
@@ -27,38 +24,8 @@
   }
 
   $effect(() => {
-    try {
-      const savedScheme = localStorage.getItem('color-scheme');
-      if (savedScheme === 'light' || savedScheme === 'dark') scheme = savedScheme;
-      const savedAccent = localStorage.getItem('mwap-accent');
-      if (savedAccent && accents.includes(savedAccent)) accent = savedAccent;
-    } catch {
-      // ignore storage errors
-    }
     void loadSettings();
   });
-
-  function applyScheme(next: 'light dark' | 'light' | 'dark') {
-    scheme = next;
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
-    if (meta) meta.content = next;
-    try {
-      if (next === 'light dark') localStorage.removeItem('color-scheme');
-      else localStorage.setItem('color-scheme', next);
-    } catch {
-      // ignore
-    }
-  }
-
-  function applyAccent(next: string) {
-    accent = next;
-    document.documentElement.dataset.accent = next;
-    try {
-      localStorage.setItem('mwap-accent', next);
-    } catch {
-      // ignore
-    }
-  }
 
   async function copyMcpUrl() {
     if (!mcp) return;
@@ -239,22 +206,8 @@
     <!-- Appearance & Session -->
     <section class="card">
       <h2 style="margin:0 0 12px;font-size:17px;">Appearance &amp; Session</h2>
-      <div class="row" style="margin-bottom:14px;">
-        <button type="button" class={scheme === 'light dark' ? 'btn btn-primary btn-sm' : 'btn btn-sm'} onclick={() => applyScheme('light dark')}>System</button>
-        <button type="button" class={scheme === 'light' ? 'btn btn-primary btn-sm' : 'btn btn-sm'} onclick={() => applyScheme('light')}>Light</button>
-        <button type="button" class={scheme === 'dark' ? 'btn btn-primary btn-sm' : 'btn btn-sm'} onclick={() => applyScheme('dark')}>Dark</button>
-      </div>
-      <div class="row" style="margin-bottom:20px;">
-        {#each accents as a (a)}
-          <button
-            type="button"
-            class={accent === a ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
-            onclick={() => applyAccent(a)}
-            style="text-transform:capitalize;"
-          >
-            {a}
-          </button>
-        {/each}
+      <div style="margin-bottom:20px;">
+        <ThemePicker />
       </div>
       <div class="row">
         <button type="button" class="btn btn-sm" onclick={() => logout(false)}>Sign Out</button>

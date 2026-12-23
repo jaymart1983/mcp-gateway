@@ -1,13 +1,15 @@
-export interface MeResponse {
+import type { MeResponse as PlatformMeResponse, SSOApp, SessionUser } from '@mwap/ui';
+
+export type { SSOApp, SessionUser };
+
+export interface MeResponse extends Partial<PlatformMeResponse> {
   authenticated: boolean;
   dev_login?: boolean;
-  user?: {
-    id: string;
-    email: string;
-    display_name: string;
-    avatar_url: string;
-    role: 'admin' | 'member';
-  };
+  turnstile_enabled?: boolean;
+  turnstile_site_key?: string;
+  sso_enabled?: boolean;
+  sso_apps?: SSOApp[];
+  user?: SessionUser;
 }
 
 export interface ServerView {
