@@ -61,8 +61,6 @@
     currentPath={page.url.pathname}
     {navItems}
     user={me.user ?? null}
-    ssoApps={me.sso_apps ?? []}
-    currentSlug="mcp"
     settingsHref="/settings"
     onLogout={handleLogout}
   >
