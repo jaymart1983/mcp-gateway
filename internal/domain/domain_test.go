@@ -841,15 +841,38 @@ func TestTurnstileOnHumanLoginNeverBlocksMCPOrHubPAT(t *testing.T) {
 	})
 
 	client := httpSrv.Client()
+	noRedirectClient := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 
-	// 1. Human login /auth/google/start without Turnstile token must fail with 403.
-	resp, err := client.Get(srvURL + "/auth/google/start?next=/")
+	// 1a. POST /auth/google/start without Turnstile token must fail closed with 403.
+	postResp, err := noRedirectClient.PostForm(srvURL+"/auth/google/start", url.Values{"next": {"/"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("expected 403 on /auth/google/start without Turnstile token, got %d", resp.StatusCode)
+	postResp.Body.Close()
+	if postResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 on POST /auth/google/start without Turnstile token, got %d", postResp.StatusCode)
+	}
+
+	// 1b. Interactive GET /auth/google/start and unauthenticated MCP /authorize redirect cleanly
+	// back to SignInCard (/?next=...) so users solve Turnstile before starting OAuth (platform/v0.8.1+).
+	getResp, err := noRedirectClient.Get(srvURL + "/auth/google/start?next=/tools")
+	if err != nil {
+		t.Fatal(err)
+	}
+	getResp.Body.Close()
+	if getResp.StatusCode != http.StatusFound || getResp.Header.Get("Location") != "/?next=%2Ftools" {
+		t.Fatalf("expected 302 -> /?next=%%2Ftools on GET /auth/google/start, got %d loc=%q", getResp.StatusCode, getResp.Header.Get("Location"))
+	}
+
+	authzResp, err := noRedirectClient.Get(srvURL + "/authorize?response_type=code&client_id=test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	authzResp.Body.Close()
+	if authzResp.StatusCode != http.StatusFound || !strings.HasPrefix(authzResp.Header.Get("Location"), "/?next=%2Fauthorize") {
+		t.Fatalf("expected Turnstile-safe 302 -> /?next=%%2Fauthorize on unauthenticated /authorize, got %d loc=%q", authzResp.StatusCode, authzResp.Header.Get("Location"))
 	}
 
 	// 2. Public liveness, JWKS, OAuth discovery, DCR /register, /mcp, and Bearer-PAT /api/hub/status MUST remain exempt.

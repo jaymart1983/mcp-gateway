@@ -1,6 +1,6 @@
 # Agent Guide — MCP Gateway
 
-Built on `homelab-ops/platform` (`v0.8.0`, Go 1.26 + `@mwap/ui` + CSS `@layer` + SvelteKit 5 + PostgreSQL 16 + dedicated `cloudflared` sidecar) — deployable identically to **Unraid**, **Cloudflare Containers**, **Cloud Run / AWS ECS**, or **local Docker / Podman**.
+Built on `homelab-ops/platform` (`v0.8.2`, Go 1.26 + `@mwap/ui` + CSS `@layer` + SvelteKit 5 + PostgreSQL 16 + dedicated `cloudflared` sidecar) — deployable identically to **Unraid**, **Cloudflare Containers**, **Cloud Run / AWS ECS**, or **local Docker / Podman**.
 
 ## Invariants
 - Never commit personal emails, personal domains, OAuth secrets, tunnel tokens, or `.env` files.
