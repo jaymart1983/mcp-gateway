@@ -355,7 +355,7 @@ func (s *Service) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	user, err := s.authSvc.AuthenticateRequest(r)
 	if err != nil {
-		http.Redirect(w, r, "/auth/google/start?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+		http.Redirect(w, r, s.authSvc.SignInRedirectURL(r.URL.RequestURI()), http.StatusFound)
 		return
 	}
 	if errParam := r.URL.Query().Get("error"); errParam != "" {
