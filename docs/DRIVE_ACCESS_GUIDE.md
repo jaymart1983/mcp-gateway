@@ -62,8 +62,8 @@ Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `
 - `MCP_DB_APP_PASSWORD` → Postgres `mcp_app` runtime password
 - `MCP_CLOUDFLARE_TUNNEL_TOKEN` → `TUNNEL_TOKEN` (Unraid `cloudflared` sidecar)
 - `MCP_AUTH_SSO_TRUSTED_ISSUERS` → `AUTH_SSO_TRUSTED_ISSUERS` *(optional; e.g. `https://hub.<domain>,https://www.<domain>` for seamless Ed25519 SSO Handoff)*
-- `MCP_AUTH_SSO_ALLOWED_TARGETS` → `AUTH_SSO_ALLOWED_TARGETS` *(optional; peer app origins allowed for App Switcher SSO launch)*
-- `MCP_AUTH_SSO_APPS` → `AUTH_SSO_APPS` *(optional; JSON array of federated apps rendered in the `@mwap/ui` App Switcher)*
+- `MCP_AUTH_SSO_ALLOWED_TARGETS` → `AUTH_SSO_ALLOWED_TARGETS` *(optional; peer app origins allowed for backend `/auth/sso/launch`)*
+- `MCP_AUTH_SSO_APPS` → `AUTH_SSO_APPS` *(optional; JSON array of federated peer apps for backend `/auth/sso/launch`)*
 - `MCP_AUTH_SSO_ISSUER_ENABLED` → `AUTH_SSO_ISSUER_ENABLED` *(optional; `1` to publish both `gw-*` and `sso-*` Ed25519 keys on `/.well-known/jwks.json`)*
 - `MCP_TURNSTILE_SITE_KEY` / `MCP_TURNSTILE_SECRET_KEY` → `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` *(optional; human web login only — `/mcp`, `/.well-known/*`, `/register`, `/token`, `/revoke`, `/healthz`, and Bearer-PAT `/api/hub/*` stay strictly exempt)*
 
