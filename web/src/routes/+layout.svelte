@@ -2,7 +2,7 @@
   import '../app.css';
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
-  import { AppShell, SignInCard, themeStore, type NavItem } from '@mwap/ui';
+  import { AppShell, SignInCard, themeStore, type NavItem, type SessionUser } from '@mwap/ui';
   import { apiJSON, type MeResponse } from '$lib/api';
 
   let { children }: { children: Snippet } = $props();
@@ -31,7 +31,23 @@
   $effect(() => {
     const cleanupTheme = themeStore.init();
     void loadMe();
-    return cleanupTheme;
+
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    const onProfileUpdated = (event: Event) => {
+      const updated = (event as CustomEvent<SessionUser>).detail;
+      if (updated && me) {
+        me = { ...me, user: updated };
+      }
+    };
+    window.addEventListener('mwap:profile-updated', onProfileUpdated);
+
+    return () => {
+      cleanupTheme();
+      window.removeEventListener('mwap:profile-updated', onProfileUpdated);
+    };
   });
 
   async function handleLogout() {

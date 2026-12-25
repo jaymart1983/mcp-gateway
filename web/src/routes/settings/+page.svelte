@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ThemePicker } from '@mwap/ui';
+  import { ProfileSettingsPanel, ThemePicker, type SessionUser } from '@mwap/ui';
   import { apiJSON, copyText, type McpSettingsOverview } from '$lib/api';
 
   let mcp = $state<McpSettingsOverview | null>(null);
@@ -58,14 +58,27 @@
     await loadSettings();
   }
 
-  async function logout(allDevices: boolean) {
-    await apiJSON(allDevices ? '/auth/logout-all' : '/auth/logout', { method: 'POST', body: '{}' });
-    window.location.assign('/');
+  function handleProfileUpdated(updated: SessionUser) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('mwap:profile-updated', { detail: updated }));
+    }
   }
 </script>
 
 <main>
-  <h1 style="margin:0 0 16px;font-size:22px;">Settings &amp; Connected AI Clients</h1>
+  <h1 style="margin:0 0 16px;font-size:22px;">Settings, Profile &amp; Connected AI Clients</h1>
+
+  <div style="margin-bottom:20px;">
+    <ProfileSettingsPanel onUpdated={handleProfileUpdated} />
+  </div>
+
+  <section id="notifications" class="card" style="margin-bottom:20px;">
+    <h2 style="margin:0 0 6px;font-size:17px;">Notifications</h2>
+    <p class="help" style="margin:0;font-size:13px;">
+      Upstream catalog sync updates stream live inside the gateway UI, and all proxied MCP tool
+      calls and errors are recorded in <a href="/activity">Activity &amp; SSO</a>.
+    </p>
+  </section>
 
   {#if statusMsg}
     <div class="banner banner-err">{statusMsg}</div>
@@ -203,16 +216,10 @@
       {/if}
     </section>
 
-    <!-- Appearance & Session -->
+    <!-- Appearance -->
     <section class="card">
-      <h2 style="margin:0 0 12px;font-size:17px;">Appearance &amp; Session</h2>
-      <div style="margin-bottom:20px;">
-        <ThemePicker />
-      </div>
-      <div class="row">
-        <button type="button" class="btn btn-sm" onclick={() => logout(false)}>Sign Out</button>
-        <button type="button" class="btn btn-danger btn-sm" onclick={() => logout(true)}>Sign Out All Devices</button>
-      </div>
+      <h2 style="margin:0 0 12px;font-size:17px;">Appearance</h2>
+      <ThemePicker />
     </section>
   {/if}
 </main>

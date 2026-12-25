@@ -8,6 +8,8 @@ interface Env {
   GOOGLE_CLIENT_SECRET: string;
   AUTH_ALLOWED_EMAILS: string;
   AUTH_ADMIN_EMAILS?: string;
+  AUTH_DEFAULT_ROLE?: string;
+  AUTH_PROFILE_FIELDS?: string;
   AUTH_SSO_TRUSTED_ISSUERS?: string;
   AUTH_SSO_ALLOWED_TARGETS?: string;
   AUTH_SSO_APPS?: string;
@@ -44,6 +46,8 @@ export class AppContainer extends Container<Env> {
       GOOGLE_CLIENT_SECRET: this.env.GOOGLE_CLIENT_SECRET,
       AUTH_ALLOWED_EMAILS: this.env.AUTH_ALLOWED_EMAILS,
       AUTH_ADMIN_EMAILS: this.env.AUTH_ADMIN_EMAILS || '',
+      AUTH_DEFAULT_ROLE: this.env.AUTH_DEFAULT_ROLE || 'member',
+      AUTH_PROFILE_FIELDS: this.env.AUTH_PROFILE_FIELDS || 'about_me,phone,address',
       AUTH_SSO_TRUSTED_ISSUERS: this.env.AUTH_SSO_TRUSTED_ISSUERS || '',
       AUTH_SSO_ALLOWED_TARGETS: this.env.AUTH_SSO_ALLOWED_TARGETS || '',
       AUTH_SSO_APPS: this.env.AUTH_SSO_APPS || '',
