@@ -1002,4 +1002,30 @@ func TestUserProfileAndDefaultRole(t *testing.T) {
 	if profBody.User.DisplayName != "Alice M." || profBody.User.Profile["about_me"] != "Homelab admin" || !profBody.ProfileFields.AboutMe || !profBody.ProfileFields.Phone || !profBody.ProfileFields.Address {
 		t.Fatalf("unexpected profile response: %+v", profBody)
 	}
+
+	// Verify platform/v0.9.2 mobile PWA OAuth callback recovery:
+	// - Unauthenticated stale callback -> 303 /?auth_error=state_expired
+	// - Authenticated duplicate callback -> 303 /
+	noRedirectClient := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	staleResp, err := noRedirectClient.Get(httpSrv.URL + "/auth/google/callback?state=expired&code=abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	staleResp.Body.Close()
+	if staleResp.StatusCode != http.StatusSeeOther || staleResp.Header.Get("Location") != "/?auth_error=state_expired" {
+		t.Fatalf("expected 303 -> /?auth_error=state_expired, got %d loc=%q", staleResp.StatusCode, staleResp.Header.Get("Location"))
+	}
+
+	dupReq, _ := http.NewRequest(http.MethodGet, httpSrv.URL+"/auth/google/callback?state=expired&code=abc", nil)
+	dupReq.AddCookie(sessCookie)
+	dupResp, err := noRedirectClient.Do(dupReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dupResp.Body.Close()
+	if dupResp.StatusCode != http.StatusSeeOther || dupResp.Header.Get("Location") != "/" {
+		t.Fatalf("expected 303 -> / for authenticated duplicate callback, got %d loc=%q", dupResp.StatusCode, dupResp.Header.Get("Location"))
+	}
 }
