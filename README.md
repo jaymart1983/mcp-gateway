@@ -1,6 +1,6 @@
 # MCP Gateway
 
-Unified, self-hosted **Model Context Protocol (MCP) Gateway** built on `homelab-ops/platform` (`v0.8.2`, Go 1.26 + `@mwap/ui` + embedded SvelteKit 5 PWA + PostgreSQL 16 + dedicated `cloudflared` sidecar).
+Unified, self-hosted **Model Context Protocol (MCP) Gateway** built on `homelab-ops/platform` (`v0.9.1`, Go 1.26 + `@mwap/ui` + embedded SvelteKit 5 PWA + PostgreSQL 16 + dedicated `cloudflared` sidecar).
 
 Connect **Gemini**, **Claude**, or **Antigravity** to **one** `/mcp` endpoint instead of registering every app separately.
 

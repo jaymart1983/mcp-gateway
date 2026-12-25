@@ -919,15 +919,87 @@ func TestTurnstileOnHumanLoginNeverBlocksMCPOrHubPAT(t *testing.T) {
 		t.Fatalf("expected 200 on /api/hub/status with Bearer PAT when Turnstile is enabled, got %d", hubResp.StatusCode)
 	}
 
-	// 3. Unauthenticated root branding assets must return 200 OK.
-	for _, asset := range []string{"/logo.svg", "/favicon.svg", "/favicon.ico", "/favicon-32x32.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/mcp-icon.png", "/manifest.webmanifest"} {
+	// 3. Unauthenticated root branding assets and PWA /sw.js must return 200 OK.
+	for _, asset := range []string{"/logo.svg", "/favicon.svg", "/favicon.ico", "/favicon-32x32.png", "/apple-touch-icon.png", "/icon-192.png", "/icon-512.png", "/mcp-icon.png", "/manifest.webmanifest", "/sw.js"} {
 		r, err := client.Get(srvURL + asset)
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.Body.Close()
 		if r.StatusCode != http.StatusOK {
-			t.Fatalf("expected 200 on unauthenticated branding asset %s, got %d", asset, r.StatusCode)
+			t.Fatalf("expected 200 on unauthenticated branding/PWA asset %s, got %d", asset, r.StatusCode)
 		}
+	}
+}
+
+func TestUserProfileAndDefaultRole(t *testing.T) {
+	mux := http.NewServeMux()
+	httpSrv := httptest.NewServer(mux)
+	t.Cleanup(httpSrv.Close)
+
+	cfg, err := config.Load(func(k string) (string, bool) {
+		m := map[string]string{
+			"APP_SLUG":            "mcp",
+			"APP_NAME":            "MCP Gateway",
+			"APP_PUBLIC_ORIGIN":   httpSrv.URL,
+			"APP_SESSION_KEY":     strings.Repeat("p", 32),
+			"AUTH_DEV_LOGIN":      "1",
+			"AUTH_DEFAULT_ROLE":   "member",
+			"AUTH_PROFILE_FIELDS": "about_me,phone,address",
+		}
+		v, ok := m[k]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DefaultUserRole != "member" || !cfg.ProfileFields.AboutMe || !cfg.ProfileFields.Phone || !cfg.ProfileFields.Address || cfg.ProfileFields.Timezone {
+		t.Fatalf("unexpected profile/role config: role=%q fields=%+v", cfg.DefaultUserRole, cfg.ProfileFields)
+	}
+
+	authStore := auth.NewMemoryStore()
+	authSvc := auth.NewService(cfg, authStore, nil)
+	authSvc.SetDisableJWKSRoute(true)
+	authSvc.RegisterRoutes(mux)
+
+	// Dev login creates a session cookie so we can exercise GET/PATCH /api/me/profile.
+	loginResp, err := httpSrv.Client().Post(httpSrv.URL+"/auth/dev/login", "application/json", strings.NewReader(`{"email":"alice@example.com","display_name":"Alice"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginResp.Body.Close()
+	if loginResp.StatusCode != http.StatusOK || len(loginResp.Cookies()) == 0 {
+		t.Fatalf("expected 200 + session cookie from dev login, got %d", loginResp.StatusCode)
+	}
+	sessCookie := loginResp.Cookies()[0]
+
+	patchReq, _ := http.NewRequest(http.MethodPatch, httpSrv.URL+"/api/me/profile", strings.NewReader(`{"display_name":"Alice M.","about_me":"Homelab admin","phone":"555-0100"}`))
+	patchReq.Header.Set("Content-Type", "application/json")
+	patchReq.Header.Set("Origin", httpSrv.URL)
+	patchReq.AddCookie(sessCookie)
+	patchResp, err := httpSrv.Client().Do(patchReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var profBody struct {
+		User struct {
+			DisplayName string            `json:"display_name"`
+			Profile     map[string]string `json:"profile"`
+		} `json:"user"`
+		ProfileFields struct {
+			AboutMe bool `json:"about_me"`
+			Phone   bool `json:"phone"`
+			Address bool `json:"address"`
+		} `json:"profile_fields"`
+	}
+	if err := json.NewDecoder(patchResp.Body).Decode(&profBody); err != nil {
+		t.Fatal(err)
+	}
+	patchResp.Body.Close()
+	if patchResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on PATCH /api/me/profile, got %d", patchResp.StatusCode)
+	}
+	if profBody.User.DisplayName != "Alice M." || profBody.User.Profile["about_me"] != "Homelab admin" || !profBody.ProfileFields.AboutMe || !profBody.ProfileFields.Phone || !profBody.ProfileFields.Address {
+		t.Fatalf("unexpected profile response: %+v", profBody)
 	}
 }
