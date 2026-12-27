@@ -58,7 +58,7 @@ Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `
 - `MCP_AUTH_ALLOWED_EMAILS` → `AUTH_ALLOWED_EMAILS`
 - `MCP_AUTH_ADMIN_EMAILS` → `AUTH_ADMIN_EMAILS`
 - `MCP_AUTH_DEFAULT_ROLE` → `AUTH_DEFAULT_ROLE` *(default `member`; first provisioned user is promoted to `admin`, subsequent users get `member`)*
-- `MCP_AUTH_PROFILE_FIELDS` → `AUTH_PROFILE_FIELDS` *(optional comma-separated user profile fields, default `about_me,phone,address`; allowed: `phone,address,about_me,timezone`)*
+- `MCP_AUTH_PROFILE_FIELDS` → `AUTH_PROFILE_FIELDS` *(optional comma-separated user profile fields, default `about_me,phone,address,timezone`; allowed: `phone,address,about_me,timezone`)*
 - `MCP_AUTH_SESSION_DAYS` → `AUTH_SESSION_DAYS` (default `60`)
 - `MCP_DB_PASSWORD` → Postgres `mcp_owner` password
 - `MCP_DB_APP_PASSWORD` → Postgres `mcp_app` runtime password
