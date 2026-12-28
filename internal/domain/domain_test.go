@@ -1029,3 +1029,49 @@ func TestUserProfileAndDefaultRole(t *testing.T) {
 		t.Fatalf("expected 303 -> / for authenticated duplicate callback, got %d loc=%q", dupResp.StatusCode, dupResp.Header.Get("Location"))
 	}
 }
+
+func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
+	svc := &Service{
+		cfg: &config.Config{
+			PublicOrigin: "https://mcp.example.org",
+		},
+	}
+
+	presets := svc.presetApps()
+	bySlug := make(map[string]PresetApp, len(presets))
+	for i, p := range presets {
+		bySlug[p.Slug] = p
+		if i > 0 && presets[i-1].Slug >= p.Slug {
+			t.Fatalf("expected presets sorted by slug, got %q before %q", presets[i-1].Slug, p.Slug)
+		}
+	}
+
+	cal, ok := bySlug["calendar"]
+	if !ok {
+		t.Fatalf("expected calendar preset in %+v", presets)
+	}
+	if cal.Name != "Calendar" {
+		t.Fatalf("expected calendar name %q, got %q", "Calendar", cal.Name)
+	}
+	if cal.MCPURL != "https://calendar.example.org/mcp" {
+		t.Fatalf("expected derived calendar URL %q, got %q", "https://calendar.example.org/mcp", cal.MCPURL)
+	}
+	if cal.AuthMode != AuthModeGatewayJWT {
+		t.Fatalf("expected calendar auth mode %q, got %q", AuthModeGatewayJWT, cal.AuthMode)
+	}
+	if !strings.Contains(cal.Description, "Household calendar") {
+		t.Fatalf("expected calendar description to describe household calendar, got %q", cal.Description)
+	}
+
+	// Localhost falls back to example.com without hardcoding any personal domain.
+	localSvc := &Service{
+		cfg: &config.Config{
+			PublicOrigin: "http://127.0.0.1:8080",
+		},
+	}
+	for _, p := range localSvc.presetApps() {
+		if p.Slug == "calendar" && p.MCPURL != "https://calendar.example.com/mcp" {
+			t.Fatalf("expected localhost fallback URL https://calendar.example.com/mcp, got %q", p.MCPURL)
+		}
+	}
+}

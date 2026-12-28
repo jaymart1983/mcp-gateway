@@ -918,6 +918,7 @@ func (s *Service) presetApps() []PresetApp {
 	presets := []PresetApp{
 		{Slug: "boxes", Name: "Boxes", Description: "Moving & storage inventory, locations, photos, and dispositions", MCPURL: "https://boxes." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "budget", Name: "Budget", Description: "Household finances, bills, accounts, calculators, and ui:// financial apps", MCPURL: "https://budget." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
+		{Slug: "calendar", Name: "Calendar", Description: "Household calendar, free-slot search, AI triage, booking links & contributor availability", MCPURL: "https://calendar." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "email", Name: "Email", Description: "Personal domain mailboxes, threads, search, drafts, and sending", MCPURL: "https://email." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "fitness", Name: "Fitness", Description: "Workouts, nutrition, sleep, and coaching metrics", MCPURL: "https://fitness." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "homes", Name: "Homes", Description: "Real estate search, areas, saved listings, and market research", MCPURL: "https://homes." + base + "/mcp", AuthMode: AuthModeBearer},
