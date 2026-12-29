@@ -78,6 +78,7 @@
     {navItems}
     user={me.user ?? null}
     settingsHref="/settings"
+    version={me.version}
     onLogout={handleLogout}
   >
     {@render children()}
