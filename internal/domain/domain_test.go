@@ -1075,3 +1075,112 @@ func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
 		}
 	}
 }
+
+func TestPlatformV0110PasskeysAndSecurityEndpoints(t *testing.T) {
+	mux := http.NewServeMux()
+	httpSrv := httptest.NewServer(mux)
+	t.Cleanup(httpSrv.Close)
+
+	origin := strings.Replace(httpSrv.URL, "127.0.0.1", "localhost", 1)
+
+	cfg, err := config.Load(func(k string) (string, bool) {
+		m := map[string]string{
+			"APP_SLUG":                 "mcp",
+			"APP_NAME":                 "MCP Gateway",
+			"APP_PUBLIC_ORIGIN":        origin,
+			"APP_SESSION_KEY":          strings.Repeat("q", 32),
+			"AUTH_DEV_LOGIN":           "1",
+			"AUTH_ALLOW_PUBLIC_SIGNUP": "false",
+			"AUTH_PASSWORD_ENABLED":    "false",
+			"AUTH_PASSKEY_ENABLED":     "1",
+			"AUTH_TOTP_ENABLED":        "1",
+		}
+		v, ok := m[k]
+		return v, ok
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	authStore := auth.NewMemoryStore()
+	authSvc := auth.NewService(cfg, authStore, nil)
+	authSvc.SetDisableJWKSRoute(true)
+	authSvc.RegisterRoutes(mux)
+
+	// 1. GET /auth/config advertises platform v0.11.0 + passkey/TOTP flags while keeping public signup & password auth disabled.
+	cfgResp, err := httpSrv.Client().Get(origin + "/auth/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var authCfg map[string]any
+	if err := json.NewDecoder(cfgResp.Body).Decode(&authCfg); err != nil {
+		t.Fatal(err)
+	}
+	cfgResp.Body.Close()
+	if cfgResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on /auth/config, got %d", cfgResp.StatusCode)
+	}
+	if authCfg["platform_version"] != "v0.11.0" || authCfg["passkey_enabled"] != true || authCfg["totp_enabled"] != true || authCfg["public_signup_enabled"] != false || authCfg["password_auth_enabled"] != false {
+		t.Fatalf("unexpected /auth/config payload: %+v", authCfg)
+	}
+
+	// 2. Discoverable passkey login begin returns a WebAuthn challenge + options.
+	beginReq, _ := http.NewRequest(http.MethodPost, origin+"/auth/passkey/login/begin", strings.NewReader(`{}`))
+	beginReq.Header.Set("Content-Type", "application/json")
+	beginReq.Header.Set("Origin", origin)
+	beginResp, err := httpSrv.Client().Do(beginReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var beginBody map[string]any
+	if err := json.NewDecoder(beginResp.Body).Decode(&beginBody); err != nil {
+		t.Fatal(err)
+	}
+	beginResp.Body.Close()
+	if beginResp.StatusCode != http.StatusOK || beginBody["challenge_id"] == "" || beginBody["publicKey"] == nil {
+		t.Fatalf("expected 200 + challenge_id/publicKey from /auth/passkey/login/begin, got %d body=%+v", beginResp.StatusCode, beginBody)
+	}
+
+	// 3. Authenticated /api/me/security & /api/me/totp/begin work cleanly.
+	loginResp, err := httpSrv.Client().Post(origin+"/auth/dev/login", "application/json", strings.NewReader(`{"email":"alice@example.com","display_name":"Alice"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	loginResp.Body.Close()
+	if loginResp.StatusCode != http.StatusOK || len(loginResp.Cookies()) == 0 {
+		t.Fatalf("expected 200 + session cookie from dev login, got %d", loginResp.StatusCode)
+	}
+	sessCookie := loginResp.Cookies()[0]
+
+	secReq, _ := http.NewRequest(http.MethodGet, origin+"/api/me/security", nil)
+	secReq.AddCookie(sessCookie)
+	secResp, err := httpSrv.Client().Do(secReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var secBody map[string]any
+	if err := json.NewDecoder(secResp.Body).Decode(&secBody); err != nil {
+		t.Fatal(err)
+	}
+	secResp.Body.Close()
+	if secResp.StatusCode != http.StatusOK || secBody["passkey_available"] != true || secBody["totp_available"] != true {
+		t.Fatalf("unexpected /api/me/security response: status=%d body=%+v", secResp.StatusCode, secBody)
+	}
+
+	totpReq, _ := http.NewRequest(http.MethodPost, origin+"/api/me/totp/begin", strings.NewReader(`{}`))
+	totpReq.Header.Set("Content-Type", "application/json")
+	totpReq.Header.Set("Origin", origin)
+	totpReq.AddCookie(sessCookie)
+	totpResp, err := httpSrv.Client().Do(totpReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var totpBody map[string]any
+	if err := json.NewDecoder(totpResp.Body).Decode(&totpBody); err != nil {
+		t.Fatal(err)
+	}
+	totpResp.Body.Close()
+	if totpResp.StatusCode != http.StatusOK || totpBody["secret"] == "" || totpBody["qr_svg"] == "" {
+		t.Fatalf("unexpected /api/me/totp/begin response: status=%d body=%+v", totpResp.StatusCode, totpBody)
+	}
+}

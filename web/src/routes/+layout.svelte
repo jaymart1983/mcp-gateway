@@ -68,7 +68,12 @@
     nextPath={page.url.pathname + page.url.search}
     devLogin={Boolean(me?.dev_login)}
     turnstileSiteKey={me?.turnstile_enabled ? (me?.turnstile_site_key ?? '') : ''}
+    passkeyEnabled={me?.passkey_enabled}
+    emailOtpEnabled={me?.email_otp_enabled}
+    smsOtpEnabled={me?.sms_otp_enabled}
+    totpEnabled={me?.totp_enabled}
     onDevSignedIn={() => void loadMe()}
+    onSignedIn={() => void loadMe()}
   />
 {:else}
   <AppShell
