@@ -18,7 +18,7 @@
 | `/` | Upstream Apps dashboard — copy single Gemini MCP URL, quick-add household apps or custom MCP servers, 1-click OAuth connect / PAT token / Google SSO status, per-user enable/pause, and Sync |
 | `/tools` | Searchable catalog of all aggregated tools & `ui://` MCP Apps, per-tool enable/disable switches, and interactive live tool tester |
 | `/activity` | Proxied tool call latency/status log + live Ed25519 JWKS public key & copyable `MCP_GATEWAY_ISSUER` snippet for downstream apps |
-| `/settings` | Profile & Avatar (crop/28 preset icons), Account & Sessions, Notifications, Connected AI Clients (OAuth 2.1 revocation), Personal Access Tokens (`mcp_pat_*`), and Light/Dark/Accent theme controls |
+| `/settings` | Profile & Avatar (crop/28 preset icons), Account Security (WebAuthn Passkeys, TOTP Authenticator QR + 8 recovery codes, Sessions), Notifications, Connected AI Clients (OAuth 2.1 revocation), Personal Access Tokens (`mcp_pat_*`), and Light/Dark/Accent theme controls |
 
 ## 3. Two-Hop Per-User Authentication (Google as Central Authority)
 1. **Gemini / Claude / Antigravity → MCP Gateway:**
@@ -57,6 +57,10 @@ Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `
 - `HOMELAB_GOOGLE_CLIENT_SECRET` → `GOOGLE_CLIENT_SECRET` *(shared Homelab Google OIDC client)*
 - `MCP_AUTH_ALLOWED_EMAILS` → `AUTH_ALLOWED_EMAILS`
 - `MCP_AUTH_ADMIN_EMAILS` → `AUTH_ADMIN_EMAILS`
+- `MCP_AUTH_PASSKEY_ENABLED` → `AUTH_PASSKEY_ENABLED` *(optional; default `1` — discoverable WebAuthn passkeys)*
+- `MCP_AUTH_EMAIL_OTP_ENABLED` → `AUTH_EMAIL_OTP_ENABLED` *(optional; default `1` — passwordless Email OTP when email sender is configured)*
+- `MCP_AUTH_SMS_OTP_ENABLED` → `AUTH_SMS_OTP_ENABLED` *(optional; default `0` — passwordless SMS OTP when SMS sender is configured)*
+- `MCP_AUTH_TOTP_ENABLED` → `AUTH_TOTP_ENABLED` *(optional; default `1` — RFC 6238 TOTP authenticator app + 8 recovery codes)*
 - `MCP_AUTH_DEFAULT_ROLE` → `AUTH_DEFAULT_ROLE` *(default `member`; first provisioned user is promoted to `admin`, subsequent users get `member`)*
 - `MCP_AUTH_PROFILE_FIELDS` → `AUTH_PROFILE_FIELDS` *(optional comma-separated user profile fields, default `about_me,phone,address,timezone`; allowed: `phone,address,about_me,timezone`)*
 - `MCP_AUTH_SESSION_DAYS` → `AUTH_SESSION_DAYS` (default `60`)

@@ -8,6 +8,10 @@ interface Env {
   GOOGLE_CLIENT_SECRET: string;
   AUTH_ALLOWED_EMAILS: string;
   AUTH_ADMIN_EMAILS?: string;
+  AUTH_PASSKEY_ENABLED?: string;
+  AUTH_EMAIL_OTP_ENABLED?: string;
+  AUTH_SMS_OTP_ENABLED?: string;
+  AUTH_TOTP_ENABLED?: string;
   AUTH_DEFAULT_ROLE?: string;
   AUTH_PROFILE_FIELDS?: string;
   AUTH_SSO_TRUSTED_ISSUERS?: string;
@@ -46,6 +50,12 @@ export class AppContainer extends Container<Env> {
       GOOGLE_CLIENT_SECRET: this.env.GOOGLE_CLIENT_SECRET,
       AUTH_ALLOWED_EMAILS: this.env.AUTH_ALLOWED_EMAILS,
       AUTH_ADMIN_EMAILS: this.env.AUTH_ADMIN_EMAILS || '',
+      AUTH_ALLOW_PUBLIC_SIGNUP: 'false',
+      AUTH_PASSWORD_ENABLED: 'false',
+      AUTH_PASSKEY_ENABLED: this.env.AUTH_PASSKEY_ENABLED || '1',
+      AUTH_EMAIL_OTP_ENABLED: this.env.AUTH_EMAIL_OTP_ENABLED || '1',
+      AUTH_SMS_OTP_ENABLED: this.env.AUTH_SMS_OTP_ENABLED || '0',
+      AUTH_TOTP_ENABLED: this.env.AUTH_TOTP_ENABLED || '1',
       AUTH_DEFAULT_ROLE: this.env.AUTH_DEFAULT_ROLE || 'member',
       AUTH_PROFILE_FIELDS: this.env.AUTH_PROFILE_FIELDS || 'about_me,phone,address,timezone',
       AUTH_SSO_TRUSTED_ISSUERS: this.env.AUTH_SSO_TRUSTED_ISSUERS || '',
