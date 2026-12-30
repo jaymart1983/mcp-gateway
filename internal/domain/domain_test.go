@@ -1063,6 +1063,23 @@ func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
 		t.Fatalf("expected calendar description to describe household calendar, got %q", cal.Description)
 	}
 
+	media, ok := bySlug["media"]
+	if !ok {
+		t.Fatalf("expected media preset in %+v", presets)
+	}
+	if media.Name != "Media" {
+		t.Fatalf("expected media name %q, got %q", "Media", media.Name)
+	}
+	if media.MCPURL != "https://media.example.org/mcp" {
+		t.Fatalf("expected derived media URL %q, got %q", "https://media.example.org/mcp", media.MCPURL)
+	}
+	if media.AuthMode != AuthModeGatewayJWT {
+		t.Fatalf("expected media auth mode %q, got %q", AuthModeGatewayJWT, media.AuthMode)
+	}
+	if !strings.Contains(media.Description, "Media discovery") {
+		t.Fatalf("expected media description to describe media discovery, got %q", media.Description)
+	}
+
 	// Localhost falls back to example.com without hardcoding any personal domain.
 	localSvc := &Service{
 		cfg: &config.Config{
@@ -1072,6 +1089,9 @@ func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
 	for _, p := range localSvc.presetApps() {
 		if p.Slug == "calendar" && p.MCPURL != "https://calendar.example.com/mcp" {
 			t.Fatalf("expected localhost fallback URL https://calendar.example.com/mcp, got %q", p.MCPURL)
+		}
+		if p.Slug == "media" && p.MCPURL != "https://media.example.com/mcp" {
+			t.Fatalf("expected localhost fallback URL https://media.example.com/mcp, got %q", p.MCPURL)
 		}
 	}
 }
