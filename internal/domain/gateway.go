@@ -923,6 +923,7 @@ func (s *Service) presetApps() []PresetApp {
 		{Slug: "fitness", Name: "Fitness", Description: "Workouts, nutrition, sleep, and coaching metrics", MCPURL: "https://fitness." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "homes", Name: "Homes", Description: "Real estate search, areas, saved listings, and market research", MCPURL: "https://homes." + base + "/mcp", AuthMode: AuthModeBearer},
 		{Slug: "hub", Name: "Homelab Hub", Description: "Control plane, homelab bus status, and federated app launcher", MCPURL: "https://hub." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
+		{Slug: "media", Name: "Media", Description: "Media discovery, requests, library status, transcode queue & media audit", MCPURL: "https://media." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 		{Slug: "www", Name: "Website", Description: "Household front door & showcase portal", MCPURL: "https://www." + base + "/mcp", AuthMode: AuthModeGatewayJWT},
 	}
 	sort.Slice(presets, func(i, j int) bool { return presets[i].Slug < presets[j].Slug })
