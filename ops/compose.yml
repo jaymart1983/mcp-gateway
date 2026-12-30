@@ -1,7 +1,11 @@
+name: mcp
+
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    labels:
+      net.unraid.docker.icon: "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/postgres.png"
     networks:
       - mcp_data
     environment:
@@ -24,6 +28,9 @@ services:
       args:
         APP_COMMIT: ${APP_COMMIT:-}
     restart: unless-stopped
+    labels:
+      net.unraid.docker.icon: "${MCP_APP_URL}/icon-192.png"
+      net.unraid.docker.webui: "${MCP_APP_URL}"
     depends_on:
       db:
         condition: service_healthy
@@ -62,6 +69,8 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
+    labels:
+      net.unraid.docker.icon: "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/cloudflare.png"
     depends_on:
       - app
     networks:
