@@ -68,6 +68,9 @@
     nextPath={page.url.pathname + page.url.search}
     devLogin={Boolean(me?.dev_login)}
     turnstileSiteKey={me?.turnstile_enabled ? (me?.turnstile_site_key ?? '') : ''}
+    googleEnabled={me?.google_enabled}
+    publicSignup={me?.public_signup_enabled}
+    passwordAuthEnabled={me?.password_auth_enabled}
     passkeyEnabled={me?.passkey_enabled}
     emailOtpEnabled={me?.email_otp_enabled}
     smsOtpEnabled={me?.sms_otp_enabled}
