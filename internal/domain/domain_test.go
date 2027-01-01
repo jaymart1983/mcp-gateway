@@ -1127,7 +1127,7 @@ func TestPlatformV0110PasskeysAndSecurityEndpoints(t *testing.T) {
 	authSvc.SetDisableJWKSRoute(true)
 	authSvc.RegisterRoutes(mux)
 
-	// 1. GET /auth/config advertises platform v0.12.0 + passkey/TOTP flags while keeping public signup & password auth disabled.
+	// 1. GET /auth/config advertises platform v0.13.0 + google/passkey/TOTP flags while keeping public signup & password auth disabled.
 	cfgResp, err := httpSrv.Client().Get(origin + "/auth/config")
 	if err != nil {
 		t.Fatal(err)
@@ -1140,7 +1140,7 @@ func TestPlatformV0110PasskeysAndSecurityEndpoints(t *testing.T) {
 	if cfgResp.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 on /auth/config, got %d", cfgResp.StatusCode)
 	}
-	if authCfg["platform_version"] != "v0.12.0" || authCfg["passkey_enabled"] != true || authCfg["totp_enabled"] != true || authCfg["public_signup_enabled"] != false || authCfg["password_auth_enabled"] != false {
+	if authCfg["platform_version"] != "v0.13.0" || authCfg["google_enabled"] != true || authCfg["passkey_enabled"] != true || authCfg["totp_enabled"] != true || authCfg["public_signup_enabled"] != false || authCfg["password_auth_enabled"] != false {
 		t.Fatalf("unexpected /auth/config payload: %+v", authCfg)
 	}
 

@@ -57,10 +57,12 @@ Store in `/mnt/user/appdata/mcp/env/mcp.env` (`chmod 600`, seed allowlist from `
 - `HOMELAB_GOOGLE_CLIENT_SECRET` → `GOOGLE_CLIENT_SECRET` *(shared Homelab Google OIDC client)*
 - `MCP_AUTH_ALLOWED_EMAILS` → `AUTH_ALLOWED_EMAILS`
 - `MCP_AUTH_ADMIN_EMAILS` → `AUTH_ADMIN_EMAILS`
+- `MCP_AUTH_GOOGLE_ENABLED` → `AUTH_GOOGLE_ENABLED` *(optional; default `1` — toggle Google OIDC sign-in; overridable live via Central Auth Policy)*
 - `MCP_AUTH_PASSKEY_ENABLED` → `AUTH_PASSKEY_ENABLED` *(optional; default `1` — discoverable WebAuthn passkeys)*
 - `MCP_AUTH_EMAIL_OTP_ENABLED` → `AUTH_EMAIL_OTP_ENABLED` *(optional; default `1` — passwordless Email OTP when email sender is configured)*
 - `MCP_AUTH_SMS_OTP_ENABLED` → `AUTH_SMS_OTP_ENABLED` *(optional; default `0` — passwordless SMS OTP when SMS sender is configured)*
 - `MCP_AUTH_TOTP_ENABLED` → `AUTH_TOTP_ENABLED` *(optional; default `1` — RFC 6238 TOTP authenticator app + 8 recovery codes)*
+- `AUTH_POLICY_HUB_URL` / `AUTH_POLICY_TOKEN` *(optional; live Central Auth Policy consumer on `platform/v0.13.0+` with 30s background poll + instant `POST /internal/auth/policy-refresh` webhook; fail-safe `.env` fallback)*
 - `MCP_AUTH_DEFAULT_ROLE` → `AUTH_DEFAULT_ROLE` *(default `member`; first provisioned user is promoted to `admin`, subsequent users get `member`)*
 - `MCP_AUTH_PROFILE_FIELDS` → `AUTH_PROFILE_FIELDS` *(optional comma-separated user profile fields, default `about_me,phone,address,timezone`; allowed: `phone,address,about_me,timezone`)*
 - `MCP_AUTH_SESSION_DAYS` → `AUTH_SESSION_DAYS` (default `60`)
