@@ -1063,6 +1063,23 @@ func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
 		t.Fatalf("expected calendar description to describe household calendar, got %q", cal.Description)
 	}
 
+	closet, ok := bySlug["closet"]
+	if !ok {
+		t.Fatalf("expected closet preset in %+v", presets)
+	}
+	if closet.Name != "Closet" {
+		t.Fatalf("expected closet name %q, got %q", "Closet", closet.Name)
+	}
+	if closet.MCPURL != "https://closet.example.org/mcp" {
+		t.Fatalf("expected derived closet URL %q, got %q", "https://closet.example.org/mcp", closet.MCPURL)
+	}
+	if closet.AuthMode != AuthModeGatewayJWT {
+		t.Fatalf("expected closet auth mode %q, got %q", AuthModeGatewayJWT, closet.AuthMode)
+	}
+	if !strings.Contains(closet.Description, "AI wardrobe") {
+		t.Fatalf("expected closet description to describe AI wardrobe, got %q", closet.Description)
+	}
+
 	media, ok := bySlug["media"]
 	if !ok {
 		t.Fatalf("expected media preset in %+v", presets)
@@ -1089,6 +1106,9 @@ func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
 	for _, p := range localSvc.presetApps() {
 		if p.Slug == "calendar" && p.MCPURL != "https://calendar.example.com/mcp" {
 			t.Fatalf("expected localhost fallback URL https://calendar.example.com/mcp, got %q", p.MCPURL)
+		}
+		if p.Slug == "closet" && p.MCPURL != "https://closet.example.com/mcp" {
+			t.Fatalf("expected localhost fallback URL https://closet.example.com/mcp, got %q", p.MCPURL)
 		}
 		if p.Slug == "media" && p.MCPURL != "https://media.example.com/mcp" {
 			t.Fatalf("expected localhost fallback URL https://media.example.com/mcp, got %q", p.MCPURL)
