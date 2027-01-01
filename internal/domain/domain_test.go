@@ -1063,6 +1063,23 @@ func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
 		t.Fatalf("expected calendar description to describe household calendar, got %q", cal.Description)
 	}
 
+	chat, ok := bySlug["chat"]
+	if !ok {
+		t.Fatalf("expected chat preset in %+v", presets)
+	}
+	if chat.Name != "Chat" {
+		t.Fatalf("expected chat name %q, got %q", "Chat", chat.Name)
+	}
+	if chat.MCPURL != "https://chat.example.org/mcp" {
+		t.Fatalf("expected derived chat URL %q, got %q", "https://chat.example.org/mcp", chat.MCPURL)
+	}
+	if chat.AuthMode != AuthModeGatewayJWT {
+		t.Fatalf("expected chat auth mode %q, got %q", AuthModeGatewayJWT, chat.AuthMode)
+	}
+	if !strings.Contains(chat.Description, "Household AI chat") {
+		t.Fatalf("expected chat description to describe household AI chat, got %q", chat.Description)
+	}
+
 	closet, ok := bySlug["closet"]
 	if !ok {
 		t.Fatalf("expected closet preset in %+v", presets)
@@ -1106,6 +1123,9 @@ func TestPresetAppsIncludesCalendarAndDerivesBaseDomain(t *testing.T) {
 	for _, p := range localSvc.presetApps() {
 		if p.Slug == "calendar" && p.MCPURL != "https://calendar.example.com/mcp" {
 			t.Fatalf("expected localhost fallback URL https://calendar.example.com/mcp, got %q", p.MCPURL)
+		}
+		if p.Slug == "chat" && p.MCPURL != "https://chat.example.com/mcp" {
+			t.Fatalf("expected localhost fallback URL https://chat.example.com/mcp, got %q", p.MCPURL)
 		}
 		if p.Slug == "closet" && p.MCPURL != "https://closet.example.com/mcp" {
 			t.Fatalf("expected localhost fallback URL https://closet.example.com/mcp, got %q", p.MCPURL)
